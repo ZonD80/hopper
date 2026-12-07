@@ -5,10 +5,12 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 IOS_APP_DIR="${ROOT_DIR}/app"
 ANDROID_DIR="${ROOT_DIR}/app-android"
+WINDOWS_DIR="${ROOT_DIR}/app-windows"
 SERVER_DIR="${ROOT_DIR}/server"
 
 APK_PATH="${ANDROID_DIR}/app/build/outputs/apk/release/app-release.apk"
 IPA_PATH="${IOS_APP_DIR}/dist/result.ipa"
+SETUP_PATH="${WINDOWS_DIR}/dist/Hopper-Setup.exe"
 AMD64_PATH="${SERVER_DIR}/dist/hopperd-linux-amd64"
 ARM64_PATH="${SERVER_DIR}/dist/hopperd-linux-arm64"
 
@@ -25,9 +27,9 @@ usage() {
   cat <<'EOF'
 Usage: ./release.sh [-n|--notes TEXT] [NOTES]
 
-Build Android APK, iOS IPA, and server binaries, then create a GitHub release.
+Build Android APK, iOS IPA, Windows installer, and server binaries, then create a GitHub release.
 
-Tag format: ios{version}/android{version}/server{version}
+Tag format: ios{version}/android{version}/server{version}/windows{version}
 
 Options:
   -n, --notes TEXT   Release notes (prompted if omitted)
@@ -84,6 +86,31 @@ ios_version_name() {
   )"
   [[ -n "$version" ]] || die "Hopper Release MARKETING_VERSION not found in $pbx"
   echo "$version"
+}
+
+windows_version_name() {
+  local gradle="${WINDOWS_DIR}/build.gradle.kts"
+  local version
+  [[ -f "$gradle" ]] || die "Gradle project not found: $gradle"
+  version="$(grep -E '^version[[:space:]]*=' "$gradle" \
+    | head -n1 \
+    | sed -E 's/.*version[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/')"
+  [[ -n "$version" ]] || die "version not found in $gradle"
+  echo "$version"
+}
+
+find_android_studio_jdk() {
+  local candidate
+  for candidate in \
+    "/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+    "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home" \
+    /Applications/Android\ Studio*.app/Contents/jbr/Contents/Home; do
+    if [[ -x "$candidate/bin/java" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
 }
 
 require_artifact() {
@@ -211,6 +238,25 @@ EOF
   echo
 }
 
+build_windows() {
+  local jdk
+  echo "==> Building Windows installer"
+  if jdk="$(find_android_studio_jdk)"; then
+    export JAVA_HOME="$jdk"
+  elif [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME}/bin/java" ]]; then
+    die "Android Studio JDK not found; install Android Studio or set JAVA_HOME to JDK 21"
+  fi
+  export PATH="/opt/homebrew/bin:${JAVA_HOME}/bin:${PATH}"
+
+  (
+    cd "$WINDOWS_DIR"
+    ./gradlew packageWindowsInstaller
+  )
+  require_artifact "$SETUP_PATH"
+  echo "OK: $SETUP_PATH"
+  echo
+}
+
 build_server() {
   echo "==> Building server binaries"
   "${SERVER_DIR}/build_dist.sh"
@@ -237,7 +283,8 @@ create_github_release() {
     "$APK_PATH" \
     "$AMD64_PATH" \
     "$ARM64_PATH" \
-    "$IPA_PATH"
+    "$IPA_PATH" \
+    "$SETUP_PATH"
 
   echo
   echo "Release created:"
@@ -252,21 +299,24 @@ main() {
   require_cmd xcodebuild
   require_cmd gh
 
-  local ios_ver android_ver server_ver tag
+  local ios_ver android_ver server_ver windows_ver tag
   ios_ver="$(ios_version_name)"
   android_ver="$(android_version_name)"
   server_ver="$(json_version "${SERVER_DIR}/VERSION.json")"
-  tag="ios${ios_ver}/android${android_ver}/server${server_ver}"
+  windows_ver="$(windows_version_name)"
+  tag="ios${ios_ver}/android${android_ver}/server${server_ver}/windows${windows_ver}"
 
   echo "Release tag: ${tag}"
   echo
 
   build_android
   build_ios
+  build_windows
   build_server
 
   require_artifact "$APK_PATH"
   require_artifact "$IPA_PATH"
+  require_artifact "$SETUP_PATH"
   require_artifact "$AMD64_PATH"
   require_artifact "$ARM64_PATH"
 

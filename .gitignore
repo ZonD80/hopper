@@ -11,6 +11,9 @@ app/dist/
 app/build/
 app-android/**/build/
 app-android/.gradle/
+app-windows/**/build/
+app-windows/.gradle/
+app-windows/dist/
 app-android/local.properties
 app-android/keystore.properties
 tests/hopperconf/.venv/

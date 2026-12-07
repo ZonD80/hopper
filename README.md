@@ -4,20 +4,23 @@
   <img src="screenshots/app-icon.png" width="128" alt="ɹǝddoH app icon">
 </p>
 
-iOS and Android VPN clients plus a Linux server stack for an **SSH overlay VPN**: traffic is tunneled as raw IP packets over SSH, routed through one or more hops, and NAT’d at the exit. Supports **one-hop** (single VPS) and **multi-hop chains**, including **reverse inter-hop links** when only one direction of SSH between hops works. One app, one server daemon (`hopperd`).
+iOS, Android, and Windows VPN clients plus a Linux server stack for an **SSH overlay VPN**: traffic is tunneled as raw IP packets over SSH, routed through one or more hops, and NAT’d at the exit. Supports **one-hop** (single VPS) and **multi-hop chains**, including **reverse inter-hop links** when only one direction of SSH between hops works. One app, one server daemon (`hopperd`).
+
+The installed app is named **Hopper** on every platform, so it can be found from Spotlight, the Start menu, or the launcher. The header inside the app still shows **ɹǝddoH**. That word is also the default `.hopperconf` password.
 
 
 ## Getting the app
 
 | Platform | Status |
 | -------- | ------ |
-| **iOS (TestFlight)** | [Join the beta](https://testflight.apple.com/join/QCeqF71s) — install [TestFlight](https://apps.apple.com/app/testflight/id899247664) first, then open the link on your iPhone or iPad |
-| **iOS / Android (developer-signed)** | Available in [GitHub Releases](https://github.com/ZonD80/hopper/releases) — install the IPA or APK from the latest release |
+| **iOS (TestFlight)** | [Join the beta](https://testflight.apple.com/join/QCeqF71s) — install [TestFlight](https://apps.apple.com/app/testflight/id899247664) first, then open the link on your iPhone, iPad, or Mac |
+| **iOS / Android / Windows** | Available in [GitHub Releases](https://github.com/ZonD80/hopper/releases) — install the IPA, APK, or `Hopper-Setup.exe` from the latest release |
 | **Apple App Store** | [Download on the App Store](https://apps.apple.com/us/app/%C9%B9%C7%9Dddoh/id6778506930) |
 | **iOS (appdb)** | <a href="https://appdb.to/details/aa708e634598470eeec6ebd64cdd5fda9a6f5dc1"><img title="Get from appdb" src="https://s3cdn.dbservices.to/official_buttons/get_white.png" width="100" alt="Get from appdb" /></a> |
 | **Google Play** | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.aengix.hopper) |
+| **Windows (x64 and ARM64)** | [GitHub Releases](https://github.com/ZonD80/hopper/releases) — run `Hopper-Setup.exe`. It bundles Java and asks for administrator |
 
-For iOS, use the [App Store](https://apps.apple.com/us/app/%C9%B9%C7%9Dddoh/id6778506930), [appdb](https://appdb.to/details/aa708e634598470eeec6ebd64cdd5fda9a6f5dc1), or the TestFlight beta above. For Android, use Google Play. Alternatively, use the signed builds from Releases (you may need to trust the developer certificate on iOS or allow installs from unknown sources on Android).
+For iOS, use the [App Store](https://apps.apple.com/us/app/%C9%B9%C7%9Dddoh/id6778506930), [appdb](https://appdb.to/details/aa708e634598470eeec6ebd64cdd5fda9a6f5dc1), or the TestFlight beta above. The same iOS app runs on a Mac with Apple silicon: install it there and open **Hopper** from Spotlight or Launchpad. For Android, use Google Play. For Windows, run `Hopper-Setup.exe` from Releases. Signed mobile builds are on Releases as well (you may need to trust the developer certificate on iOS or allow installs from unknown sources on Android).
 
 ## Setting up a server
 
@@ -36,7 +39,7 @@ The server must have TUN support (`/dev/net/tun`), `python3`, `ip`, and `iptable
 
 You do **not** need a Mac or `deploy.sh` to get started. The app installs and configures the server for you:
 
-1. Open **ɹǝddoH** → **Configure chains** → **Server library**.
+1. Open **Hopper** → **Configure chains** → **Server library**.
 2. Tap **Deploy**.
 3. Enter the VPS **host/IP**, **user** (`root`), **SSH port** (`22`).
 4. Authenticate with **Password** (root password) or **Saved key** from [Keys library](#keys-library).
@@ -85,8 +88,8 @@ You can also add an already-installed server with **Add manually** (same host/us
 
 ```mermaid
 flowchart LR
-  subgraph clients [Mobile clients]
-    App[iOS / Android app]
+  subgraph clients [Clients]
+    App[iOS / Android / Windows app]
     Tunnel[Packet tunnel]
     App -->|verify + provision| Tunnel
     Tunnel -->|SSH + iptunnel| Entry
@@ -101,8 +104,9 @@ flowchart LR
 
 | Layer | Role |
 | ----- | ---- |
-| **iOS** | L3 VPN (`NEPacketTunnelProvider`). Default IPv4 → leased overlay client address. |
+| **iOS** | L3 VPN (`NEPacketTunnelProvider`). Default IPv4 → leased overlay client address. The same app runs on a Mac with Apple silicon. |
 | **Android** | L3 VPN (`VpnService`). Same overlay + iptunnel data plane as iOS. |
+| **Windows** | L3 VPN (Wintun). Same overlay + iptunnel data plane. One installer for x64 and ARM64. Needs administrator. |
 | **iptunnel** | Framed IP over a byte stream (SSH `direct-tcpip` to `127.0.0.1:<listen_port>`). |
 | **hopperd** | Userspace routing between ingress (phone), reverse/downstream hop link, and TUN (internet on exit). |
 | **SSH** | Phone → **entry only**. Inter-hop links use each hop’s `~/.hopper/id_ed25519` (forward or reverse). |
@@ -215,6 +219,13 @@ Each chain gets its own `/24` subnet: `10.64.{octet}.0/24`, where `{octet}` is d
 - Xcode 16+, iOS 17+
 - Apple Developer account with **Network Extension** (Packet Tunnel) entitlement
 - App Group: `group.com.aengix.hopper`
+- The iOS build also runs on a Mac with Apple silicon (install the iPhone and iPad app; no separate Mac target)
+
+### Windows
+
+- Windows 10 or 11, 64-bit x64 or ARM64
+- Administrator, because the VPN adapter needs it
+- `Hopper-Setup.exe` includes its own Java runtime
 
 ### Android
 
@@ -233,7 +244,7 @@ Each chain gets its own `/24` subnet: `10.64.{octet}.0/24`, where `{octet}` is d
 
 1. [Get the app](#getting-the-app) and [set up one or more servers](#setting-up-a-server).
 2. **New chain** → name it → **Add server…** in order **entry → exit** (one server = one-hop; two or more = multi-hop).
-3. Swipe **Use** (iOS) or tap **Use** (Android), or pick the chain on the home screen → **Connect** (version check → provision → VPN).
+3. Swipe **Use** (iOS) or tap **Use** (Android and Windows), or pick the chain on the home screen → **Connect** (version check → provision → VPN). On Windows, connect from an administrator session.
 
 ### Remove a hop
 
@@ -462,7 +473,7 @@ Always JSON. Private keys live only inside the encrypted `data` blob.
 | `salt` / `nonce` | Random per file (`16` / `12` bytes) |
 | `data` | `AES-GCM(key, nonce, plaintext)` output: ciphertext ‖ tag |
 
-**Password:** optional at export. Empty / omitted at export → default password `ɹǝddoH` (app display name). On import, apps try the **default password first**, then a user-provided password if that fails. Derived key length is 32 bytes.
+**Password:** optional at export. Empty / omitted at export → default password `ɹǝddoH` (the name in the app header, not the installed name Hopper). On import, apps try the **default password first**, then a user-provided password if that fails. Derived key length is 32 bytes.
 
 #### Plaintext payload (after decrypt, or QR)
 
@@ -500,7 +511,7 @@ Always JSON. Private keys live only inside the encrypted `data` blob.
 }
 ```
 
-Apps open `.hopperconf` via the share sheet / Files / “open with”. A `kind: key` payload is stored in Keys library (duplicate public-key fingerprints are merged). Interop tests (Python reference, Swift CryptoKit, Android `HopperConf`) live under `tests/hopperconf/` — run `./tests/hopperconf/run.sh`.
+iOS and Android open `.hopperconf` via the share sheet / Files / “open with”. Windows opens it from Explorer (double-click, or drop the file on `Hopper.exe`) or with **Choose file** in the app. A `kind: key` payload is stored in Keys library (duplicate public-key fingerprints are merged). Interop tests (Python reference, Swift CryptoKit, Android `HopperConf`) live under `tests/hopperconf/` — run `./tests/hopperconf/run.sh`.
 
 ### Build & run
 
@@ -646,6 +657,27 @@ app-android/
 
 ---
 
+## Windows app reference
+
+Same screens and flow as iOS and Android. Install **Hopper** from `Hopper-Setup.exe`. The setup program detects x64 or ARM64 and installs the matching `Hopper.exe` and Java runtime. It adds Start menu and desktop shortcuts and registers `.hopperconf`.
+
+Import with **Choose file**, paste, or a QR code. Opening a `.hopperconf` from Explorer imports it. Export writes the encrypted file into a folder you pick. Connect needs an administrator session; the home screen can restart Hopper elevated.
+
+Profiles persist in `%APPDATA%\Hopper`.
+
+### Build
+
+From a Mac with JDK 21, a MinGW Windows cross-compiler, and NSIS or Docker:
+
+```bash
+cd app-windows
+./gradlew packageWindowsInstaller
+```
+
+Output: `app-windows/dist/Hopper-Setup.exe` (gitignored). `./release.sh` builds this installer and attaches it to the GitHub release.
+
+---
+
 ## Troubleshooting
 
 | Symptom                   | Things to check                                                                  |
@@ -654,13 +686,14 @@ app-android/
 | Chain provision fails     | Nested SSH to later hops via entry; `hopperctl` on server; keys in `authorized_keys` |
 | Reverse wait / stream closed | Entry log: `reverse linked` / `reverse spare claimed`; sticky under `~/.hopper/link-sticky/`; peer reachable on SSH; matching `chain_id` + `listen_port` |
 | `hopperd` won’t start     | Root/`setcap cap_net_admin`; read `~/.hopper/chains/<chain_id>/hopper-YYYY-MM-DD.log` |
-| Extension / VPN errors  | iOS: App Group + embedded extension; reinstall VPN profile. Android: revoke/re-grant VPN permission; check logcat `Hopper` |
+| Extension / VPN errors  | iOS: App Group + embedded extension; reinstall VPN profile. Android: revoke/re-grant VPN permission; check logcat `Hopper`. Windows: run as administrator so the Wintun adapter can be created |
 
 **Logs**
 
 - Server: `~/.hopper/chains/<chain_id>/hopper-YYYY-MM-DD.log` (daily; default keep 2 days via `--log-keep-days` / `HOPPER_LOG_KEEP_DAYS`)
 - iOS: Xcode → Window → Devices → open console for device, filter `Hopper`
 - Android: `adb logcat -s Hopper`
+- Windows: Java logger name `Hopper`
 
 **Manual stop on server**
 
